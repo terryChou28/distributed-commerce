@@ -34,6 +34,16 @@ public class CustomerController {
     @PostMapping
     public ResponseEntity<?> registerCustomer(
             @RequestBody CustomerRegistrationRequest request) {
+        if (request == null || request.name() == null || request.name().isBlank() ||
+                request.name().length() > 120 || request.email() == null ||
+                !request.email().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") ||
+                request.email().length() > 254 || request.password() == null ||
+                request.password().length() < 8 ||
+                request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72 ||
+                (request.age() != null && (request.age() < 1 || request.age() > 120))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid registration details");
+        }
         customerService.addCustomer(request);
         String jwtToken = jwtUtil.issueToken(request.email(), "ROLE_USER");
         return ResponseEntity.ok()
