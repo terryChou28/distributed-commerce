@@ -35,15 +35,28 @@ https://github.com/user-attachments/assets/471fb1f6-20bc-434c-9ab8-c3860c0b3ecc
 
 ```mermaid
 flowchart TB
-    UI[React] -->|REST API / JWT| API[Spring Boot]
-    API --> Cache[(Redis)]
-    API --> DB[(PostgreSQL)]
-    API -->|Prompt and catalog data| AI[Ollama / Llama 3.2]
-    DB --> Publisher[Outbox Publisher]
-    Publisher --> SQS["AWS SQS (Message Queue)"]
-    SQS --> Consumer[Order Consumer]
-    Consumer -->|Update order status| DB
-    SQS -->|Retry limit exceeded| DLQ[Dead-Letter Queue]
+    UI["Frontend<br/>React"]
+
+    subgraph Backend["Backend: Spring Boot"]
+        API["Controllers"]
+        Service["Services"]
+        Repo["Repositories"]
+        Publisher["Outbox<br/>Publisher"]
+        Consumer["Order<br/>Consumer"]
+
+        API --> Service
+        Service --> Repo
+    end
+
+    UI -->|REST API / JWT| API
+    Repo --> DB[(PostgreSQL)]
+    Service --> Cache[(Redis)]
+    Service --> AI["Ollama<br/>Llama 3.2"]
+    DB -->|Outbox events| Publisher
+    Publisher --> SQS["AWS SQS<br/>Message Queue"]
+    SQS --> Consumer
+    Consumer -->|Update order| DB
+    SQS -->|Retry limit exceeded| DLQ["Dead-Letter<br/>Queue"]
 ```
 
 ### Design Decisions
