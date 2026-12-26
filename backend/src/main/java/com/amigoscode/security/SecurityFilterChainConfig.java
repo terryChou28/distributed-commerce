@@ -44,7 +44,7 @@ public class SecurityFilterChainConfig {
                 .permitAll()
                 .requestMatchers(
                         HttpMethod.GET,
-                        "/ping", "/api/v1/products", "/api/v1/products/*/stock", "/actuator/health"
+                        "/ping", "/api/v1/products", "/api/v1/products/*/stock", "/actuator/health", "/api/v1/chat/status"
                 )
                 .permitAll()
                 // Retain tutorial CRUD source but never expose other customers' data.

@@ -30,7 +30,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: mvn -B -ntp -Dtest=CommerceOrderTest,CommerceApiTest,CommerceCatalogTest test
+      - run: mvn -B -ntp -Dtest=CommerceOrderTest,CommerceApiTest,CommerceCatalogTest,CommerceChatTest test
   frontend:
     runs-on: ubuntu-latest
     defaults:

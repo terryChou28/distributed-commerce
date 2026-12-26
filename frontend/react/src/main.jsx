@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
+import ShoppingAssistant from './ShoppingAssistant.jsx'
 
 const money = cents => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD'
@@ -27,6 +28,23 @@ async function api(path, token, options = {}) {
   return { body, token: response.headers.get('Authorization') }
 }
 
+// Original product illustrations share one small, locally hosted photo sheet.
+const photos = {
+  'Everyday Backpack': [0, 0, 'On the go'], 'Desk Mat': [1, 0, 'Workspace'],
+  'Travel Tumbler': [2, 0, 'On the go'], 'Compact Keyboard': [0, 1, 'Peripherals'],
+  'Linen Notebook': [1, 1, 'Workspace'], 'Cable Organizer': [2, 1, 'Workspace'],
+  'Wireless Mouse': [0, 2, 'Peripherals'], 'Laptop Stand': [1, 2, 'Workspace'],
+  'USB-C Hub': [2, 2, 'Peripherals']
+}
+const category = name => photos[name]?.[2] || 'Other'
+
+function ProductPhoto({ name }) {
+  const photo = photos[name]
+  return photo ? <div className="product-photo" role="img" aria-label={name}
+    style={{ backgroundPosition: `${photo[0] * 50}% ${photo[1] * 50}%` }}/> :
+    <div className="product-photo no-photo" aria-hidden="true"/>
+}
+
 function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem('commerce-token') || '')
   const [products, setProducts] = useState([])
@@ -38,6 +56,11 @@ function App() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState('All')
+  const [search, setSearch] = useState('')
+  const displayed = products.filter(p => (filter === 'All' || category(p.name) === filter) &&
+    (p.name + ' ' + p.description).toLowerCase().includes(search.toLowerCase().trim()))
+  const cartCount = Object.values(cart).reduce((sum, n) => sum + n, 0)
   const key = useRef(null)
   const basket = products.filter(p => cart[p.id] > 0)
   const total = basket.reduce((sum, p) => sum + p.priceCents * cart[p.id], 0)
@@ -133,28 +156,35 @@ function App() {
   }
 
   return <div className="app">
-    <header><a className="brand" href="/">Commerce<span>.</span></a>
-      <nav><a href="#catalog">Catalog</a><a href="#orders">Orders</a>
+    <header><a className="brand" href="/">DevSupply<span>.</span></a>
+      <nav><a href="#catalog">Shop</a><a href="#assistant">AI assistant</a><a href="#orders">Orders</a><a href="#cart" className="cart-link">Cart ({cartCount})</a>
         {token ? <button className="outline" onClick={logout} disabled={busy}>Sign out</button>
         : <a className="outline" href="#account">Sign in</a>}</nav></header>
     <main>
-      <section className="intro"><div><h1>Everyday essentials</h1><p>Thoughtful products for your desk, commute and daily routine.</p></div>
-        <button className="outline" disabled={loading} onClick={() => catalog().catch(e => setError(e.message))}>Refresh stock</button></section>
+      <section className="intro"><div><h1>Gear for your<br/>next build.</h1><p>Thoughtful essentials for developers, from your desk to your daily commute.</p><a className="hero-button" href="#catalog">Explore the catalog →</a></div>
+        <div className="hero-photo" role="img" aria-label="Compact mechanical keyboard"/></section>
+      <ShoppingAssistant key={token || 'guest'} api={api} token={token} money={money} stock={stock} cart={cart} busy={busy} add={change}/>
       {error && <div role="alert" className="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
       {notice && <div role="status" className="notice">{notice}</div>}
       <div className="layout">
         <section id="catalog" className="catalog">
+          <div className="catalog-header"><h2>Shop equipment</h2><button className="outline refresh" disabled={loading} onClick={() => catalog().catch(e => setError(e.message))}>Refresh stock</button></div>
+          <div className="catalog-controls">
+            <div className="filters" aria-label="Filter products">{['All', 'Peripherals', 'Workspace', 'On the go'].map(c => <button key={c} aria-pressed={c === filter} className={c === filter ? 'active' : ''} onClick={() => setFilter(c)}>{c}</button>)}</div>
+            <label className="sr-only" htmlFor="catalog-search">Search products</label><input type="search" id="catalog-search" placeholder="Search the catalog" value={search} onChange={e => setSearch(e.target.value)}/>
+          </div>
           {loading && <p>Loading catalog…</p>}
-          {!loading && products.length === 0 && <p>No products available.</p>}
-          <div className="grid">{products.map(p => <article key={p.id} className="product">
-            <h2>{p.name}</h2><p>{p.description}</p>
+          {!loading && displayed.length === 0 && <p>No matching products. Try another search.</p>}
+          <div className="grid">{displayed.map(p => <article key={p.id} id={'product-' + p.id} className="product">
+            <ProductPhoto name={p.name}/>
+            <div className="product-content"><span className="category">{category(p.name)}</span><h3>{p.name}</h3><p>{p.description}</p>
             <div className="product-meta"><strong>{money(p.priceCents)}</strong>
               <small className={stock[p.id] === 0 ? 'sold' : ''}>{stock[p.id] == null ? 'Stock unavailable' : stock[p.id] === 0 ? 'Sold out' : `${stock[p.id]} in stock`}</small></div>
-            <button disabled={busy || stock[p.id] == null || stock[p.id] <= (cart[p.id] || 0)} onClick={() => change(p.id, 1)}>Add to cart</button>
+            <button disabled={busy || stock[p.id] == null || stock[p.id] <= (cart[p.id] || 0)} onClick={() => change(p.id, 1)}>Add to cart</button></div>
           </article>)}</div>
         </section>
         <aside className="sidebar">
-          <section className="panel"><h2>Your cart</h2>
+          <section id="cart" className="panel"><h2>Your cart <span className="cart-count">{cartCount}</span></h2>
             {!basket.length && <p>Your cart is empty.</p>}
             {basket.map(p => <div key={p.id} className="cart-row"><div><b>{p.name}</b><small>{money(p.priceCents * cart[p.id])}</small></div>
               <div className="stepper"><button disabled={busy} onClick={() => change(p.id, -1)} aria-label={'Remove ' + p.name}>−</button><span>{cart[p.id]}</span>
@@ -180,7 +210,7 @@ function App() {
           <strong>{money(o.totalCents)}</strong><span className={'status ' + o.status.toLowerCase()}>{o.status === 'PROCESSED' ? 'Processed' : 'Pending'}</span>
         </article>)}</section>
     </main>
-    <footer>Commerce demo · Simulated fulfillment</footer>
+    <footer>DevSupply · Built by Terry Chou</footer>
   </div>
 }
 

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:commerce_api;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=",
-        "commerce.cache.enabled=false", "commerce.sqs.enabled=false"
+        "commerce.cache.enabled=false", "commerce.sqs.enabled=false", "commerce.ai.enabled=false"
 })
 @AutoConfigureMockMvc
 class CommerceApiTest {
@@ -46,6 +46,17 @@ class CommerceApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(order));
         mvc.perform(get("/api/v1/orders/" + order).header("Authorization", "Bearer " + second))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test void assistantIsOptionalAndRequiresAuthentication() throws Exception {
+        mvc.perform(get("/api/v1/chat/status"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        String body = json.writeValueAsString(Map.of("question", "keyboard"));
+        mvc.perform(post("/api/v1/chat").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/chat").header("Authorization", "Bearer " + register("chat@example.invalid"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isServiceUnavailable());
     }
 
     String register(String email) throws Exception {

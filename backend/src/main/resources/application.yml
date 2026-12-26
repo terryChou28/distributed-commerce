@@ -39,3 +39,7 @@ commerce:
     region: ${AWS_REGION:us-east-1}
     endpoint: ${SQS_ENDPOINT:}
     queue-url: ${ORDER_QUEUE_URL:}
+  ai:
+    enabled: ${AI_ENABLED:false}
+    base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    model: ${OLLAMA_MODEL:llama3.2:3b}

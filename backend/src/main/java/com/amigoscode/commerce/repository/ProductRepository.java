@@ -20,6 +20,13 @@ public class ProductRepository {
                 (row, index) -> new Product(row.getLong(1), row.getString(2), row.getString(3), row.getLong(4)));
     }
 
+    // Read the current database, not a potentially stale cached price or stock.
+    // This bounded catalog is sufficient for the demonstration's lexical retrieval.
+    public List<Product> findAvailable() {
+        return db.query("SELECT id, name, description, price_cents FROM commerce_product WHERE stock > 0 ORDER BY id LIMIT 100",
+                (row, index) -> new Product(row.getLong(1), row.getString(2), row.getString(3), row.getLong(4)));
+    }
+
     public Optional<Integer> findStock(long productId) {
         return db.query("SELECT stock FROM commerce_product WHERE id = ?",
                 (row, index) -> row.getInt(1), productId).stream().findFirst();
