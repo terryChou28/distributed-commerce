@@ -17,9 +17,16 @@ import static java.time.temporal.ChronoUnit.DAYS;
 @Service
 public class JWTUtil {
 
-    private static final String SECRET_KEY =
-            "foobar_123456789_foobar_123456789_foobar_123456789_foobar_123456789";
+    private final Key signingKey;
 
+    public JWTUtil(@org.springframework.beans.factory.annotation.Value("${commerce.jwt.secret:}") String secret) {
+        if (secret.isBlank()) {
+            // Convenient isolated local startup; use a shared secret on deployment.
+            signingKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+        } else {
+            signingKey = Keys.hmacShaKeyFor(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
 
     public String issueToken(String subject) {
         return issueToken(subject, Map.of());
@@ -45,7 +52,7 @@ public class JWTUtil {
                 .setIssuedAt(Date.from(Instant.now()))
                 .setExpiration(
                         Date.from(
-                                Instant.now().plus(15, DAYS)
+                                Instant.now().plus(1, DAYS)
                         )
                 )
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
@@ -68,7 +75,7 @@ public class JWTUtil {
     }
 
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
+        return signingKey;
     }
 
     public boolean isTokenValid(String jwt, String username) {

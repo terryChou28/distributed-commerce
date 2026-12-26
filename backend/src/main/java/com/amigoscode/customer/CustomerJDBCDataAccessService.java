@@ -53,7 +53,7 @@ public class CustomerJDBCDataAccessService implements CustomerDao {
                 customer.getEmail(),
                 customer.getPassword(),
                 customer.getAge(),
-                customer.getGender().name()
+                customer.getGender() == null ? null : customer.getGender().name()
         );
 
         System.out.println("insertCustomer result " + result);

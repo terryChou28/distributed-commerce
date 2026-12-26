@@ -41,14 +41,8 @@ public class Customer implements UserDetails {
             nullable = false
     )
     private String email;
-    @Column(
-            nullable = false
-    )
     private Integer age;
 
-    @Column(
-            nullable = false
-    )
     @Enumerated(EnumType.STRING)
     private Gender gender;
 

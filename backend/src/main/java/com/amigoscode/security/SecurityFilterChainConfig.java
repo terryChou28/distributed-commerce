@@ -44,11 +44,11 @@ public class SecurityFilterChainConfig {
                 .permitAll()
                 .requestMatchers(
                         HttpMethod.GET,
-                        "/ping"
+                        "/ping", "/api/v1/products", "/api/v1/products/*/stock", "/actuator/health"
                 )
                 .permitAll()
-                .requestMatchers(HttpMethod.GET, "/actuator/**")
-                .permitAll()
+                // Retain tutorial CRUD source but never expose other customers' data.
+                .requestMatchers("/api/v1/customers", "/api/v1/customers/**").denyAll()
                 .anyRequest()
                 .authenticated()
                 .and()

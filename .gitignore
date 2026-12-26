@@ -44,3 +44,11 @@ typings
 !.vscode/tasks.json
 !.vscode/launch.json
 .history/*
+
+# Local credentials/config and generated output
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
