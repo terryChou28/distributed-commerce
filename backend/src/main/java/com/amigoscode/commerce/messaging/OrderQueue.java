@@ -1,11 +1,13 @@
-package com.amigoscode.commerce;
+package com.amigoscode.commerce.messaging;
+
+import com.amigoscode.commerce.repository.OutboxRepository;
+import com.amigoscode.commerce.service.OrderService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -35,25 +37,29 @@ class OrderQueueConfig {
 @ConditionalOnProperty(name = "commerce.sqs.enabled", havingValue = "true")
 public class OrderQueue {
     private static final Logger log = LoggerFactory.getLogger(OrderQueue.class);
-    private final JdbcTemplate db;
+    private final OutboxRepository outbox;
     private final SqsClient sqs;
     private final OrderService orders;
     private final String queue;
 
-    public OrderQueue(JdbcTemplate db, SqsClient sqs, OrderService orders,
+    public OrderQueue(OutboxRepository outbox, SqsClient sqs, OrderService orders,
                       @Value("${commerce.sqs.queue-url}") String queue) {
-        this.db = db; this.sqs = sqs; this.orders = orders; this.queue = queue;
+        this.outbox = outbox;
+        this.sqs = sqs;
+        this.orders = orders;
+        this.queue = queue;
     }
 
     @Scheduled(fixedDelay = 2000)
     public void publish() {
-        for (String id : db.query("""
-                SELECT order_id FROM commerce_outbox WHERE published_at IS NULL ORDER BY created_at LIMIT 50
-                """, (r,n) -> r.getString(1))) {
+        for (String id : outbox.findUnpublishedOrderIds()) {
             try {
                 sqs.sendMessage(r -> r.queueUrl(queue).messageBody(id));
-                db.update("UPDATE commerce_outbox SET published_at = CURRENT_TIMESTAMP WHERE order_id = ?", id);
-            } catch (Exception e) { log.warn("Outbox retry scheduled for {}", id, e); break; }
+                outbox.markPublished(id);
+            } catch (Exception e) {
+                log.warn("Outbox retry scheduled for {}", id, e);
+                break;
+            }
         }
     }
 
@@ -65,8 +71,12 @@ public class OrderQueue {
                 try {
                     orders.fulfill(message.body());
                     sqs.deleteMessage(r -> r.queueUrl(queue).receiptHandle(message.receiptHandle()));
-                } catch (Exception e) { log.warn("Order delivery will retry", e); }
+                } catch (Exception e) {
+                    log.warn("Order delivery will retry", e);
+                }
             }
-        } catch (Exception e) { log.warn("Queue unavailable; retrying", e); }
+        } catch (Exception e) {
+            log.warn("Queue unavailable; retrying", e);
+        }
     }
 }

@@ -1,4 +1,4 @@
-package com.amigoscode.commerce;
+package com.amigoscode.commerce.model;
 
 import java.util.List;
 

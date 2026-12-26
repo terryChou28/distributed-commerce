@@ -1,5 +1,9 @@
 package com.amigoscode.commerce;
 
+import com.amigoscode.commerce.repository.OrderRepository;
+import com.amigoscode.commerce.repository.OutboxRepository;
+import com.amigoscode.commerce.repository.ProductRepository;
+import com.amigoscode.commerce.service.OrderService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.*;
@@ -19,7 +23,7 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
-import static com.amigoscode.commerce.CommerceModels.*;
+import static com.amigoscode.commerce.model.CommerceModels.*;
 
 @SpringJUnitConfig(CommerceOrderTest.Config.class)
 class CommerceOrderTest {
@@ -40,11 +44,17 @@ class CommerceOrderTest {
         }
         @Bean JdbcTemplate jdbc(DataSource ds) { return new JdbcTemplate(ds); }
         @Bean DataSourceTransactionManager transactionManager(DataSource ds) { return new DataSourceTransactionManager(ds); }
-        @Bean OrderService orders(JdbcTemplate jdbc) { return new OrderService(jdbc); }
+        @Bean OrderRepository orderRepository(JdbcTemplate jdbc) { return new OrderRepository(jdbc); }
+        @Bean ProductRepository productRepository(JdbcTemplate jdbc) { return new ProductRepository(jdbc); }
+        @Bean OutboxRepository outboxRepository(JdbcTemplate jdbc) { return new OutboxRepository(jdbc); }
+        @Bean OrderService orders(OrderRepository orders, ProductRepository products, OutboxRepository outbox) {
+            return new OrderService(orders, products, outbox);
+        }
     }
 
     @Autowired JdbcTemplate db;
     @Autowired OrderService orders;
+    @Autowired OutboxRepository outbox;
     long productA, productB;
 
     @BeforeEach
@@ -135,6 +145,14 @@ class CommerceOrderTest {
         assertEquals("PROCESSED", orders.get(1, order.id()).status());
         assertEquals(4, stock(productA));
         assertEquals(1, count("commerce_order"));
+    }
+
+    @Test void publishedOutboxEventsAreNotSelectedAgain() {
+        var order = orders.checkout(1, "outbox", basket(productA, 1)).order();
+        assertEquals(List.of(order.id()), outbox.findUnpublishedOrderIds());
+        outbox.markPublished(order.id());
+        assertTrue(outbox.findUnpublishedOrderIds().isEmpty());
+        assertEquals(1, count("commerce_outbox"));
     }
 
     @Test void duplicateLineItemsAreNormalizedAndInvalidInputRejected() {
