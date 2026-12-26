@@ -43,15 +43,18 @@ flowchart TB
         Repo["Repositories"]
         Publisher["Outbox<br/>Publisher"]
         Consumer["Order<br/>Consumer"]
+        AI["AI Assistant<br/>RAG"]
 
         API --> Service
+        API --> AI
         Service --> Repo
+        AI -->|Retrieve products| Repo
     end
 
     UI -->|REST API / JWT| API
     Repo --> DB[(PostgreSQL)]
     Service --> Cache[(Redis)]
-    Service --> AI["Ollama<br/>Llama 3.2"]
+    AI -->|Prompt and context| LLM["Ollama<br/>Llama 3.2"]
     DB -->|Outbox events| Publisher
     Publisher --> SQS["AWS SQS<br/>Message Queue"]
     SQS --> Consumer
@@ -63,13 +66,13 @@ flowchart TB
 
 - PostgreSQL is the source of truth for inventory and orders.
 - Redis reduces repeated database reads for product metadata.
-- SQS decouples checkout from asynchronous fulfillment.
-- The transactional outbox pattern keeps order creation and event persistence in the same database transaction.
+- AWS SQS decouples checkout from asynchronous fulfillment.
+- The transactional outbox pattern ensures that order creation and event persistence occur within the same database transaction.
 - Idempotency protects against duplicate requests and message delivery.
-- The AI assistant retrieves available products from the catalog and validates model-generated product recommendations against database records.
+- The dead-letter queue isolates messages that exceed the retry limit.
+- The AI assistant uses Retrieval-Augmented Generation (RAG) with keyword-based catalog retrieval and local Llama 3.2 inference through Ollama.
 
 LocalStack emulates AWS SQS during local development. The order publisher and consumer run within the Spring Boot application.
-
 ## Getting Started
 
 ### Prerequisites
