@@ -6,6 +6,10 @@ A full-stack e-commerce application for developer and workstation essentials, bu
 
 ![DevSupply storefront](docs/images/devsupply-storefront.jpg)
 
+### Application Walkthrough
+
+PASTE_GITHUB_VIDEO_URL_HERE
+
 ## Features
 
 - **Transactional checkout:** Prevents inventory overselling using PostgreSQL row-level locking and atomic transactions.
