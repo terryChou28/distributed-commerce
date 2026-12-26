@@ -8,7 +8,7 @@ A full-stack e-commerce application for developer and workstation essentials, bu
 
 ### Application Walkthrough
 
-PASTE_GITHUB_VIDEO_URL_HERE
+https://github.com/user-attachments/assets/471fb1f6-20bc-434c-9ab8-c3860c0b3ecc
 
 ## Features
 
@@ -34,16 +34,16 @@ PASTE_GITHUB_VIDEO_URL_HERE
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     UI[React] -->|REST API / JWT| API[Spring Boot]
-    API --> Redis[(Redis)]
+    API --> Cache[(Redis)]
     API --> DB[(PostgreSQL)]
+    API -->|Prompt and catalog data| AI[Ollama / Llama 3.2]
     DB --> Publisher[Outbox Publisher]
-    Publisher --> SQS[AWS SQS]
+    Publisher --> SQS["AWS SQS (Message Queue)"]
     SQS --> Consumer[Order Consumer]
-    Consumer --> DB
-    SQS --> DLQ[Dead-Letter Queue]
-    API -->|Catalog retrieval| AI[Ollama / Llama 3.2]
+    Consumer -->|Update order status| DB
+    SQS -->|Retry limit exceeded| DLQ[Dead-Letter Queue]
 ```
 
 ### Design Decisions
